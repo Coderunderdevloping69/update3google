@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>My Profile - AlphaFlow</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  
+  <style>
+    /* --- THEME --- */
+    :root { 
+      --bg: #020617; --accent: #38bdf8; --text: #e2e8f0; 
+      --glass: rgba(15, 23, 42, 0.8); --border: rgba(148, 163, 184, 0.15);
+      --success: #00e396; --danger: #ff4560;
+    }
+    
+    body { 
+        margin: 0; font-family: 'Inter', sans-serif; 
+        background: var(--bg); color: var(--text); 
+        display: flex; justify-content: center; align-items: center; 
+        height: 100vh; overflow: hidden; 
+        perspective: 1000px; /* For 3D Tilt */
+    }
+
+    /* BACKGROUND CANVAS */
+    #bgCanvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; opacity: 0.6; }
+
+    /* --- 3D TILT CARD --- */
+    .profile-container {
+        width: 90%; max-width: 450px;
+        transform-style: preserve-3d;
+        transition: transform 0.1s ease-out; /* Smooth movement */
+    }
+
+    .profile-card {
+        background: var(--glass); border: 1px solid var(--border);
+        border-radius: 30px; padding: 40px; text-align: center; 
+        backdrop-filter: blur(20px); position: relative; 
+        box-shadow: 0 30px 60px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.05) inset;
+        transform: translateZ(20px); /* Pop out */
+        overflow: hidden;
+    }
+    
+    /* Shine Effect */
+    .profile-card::before {
+        content: ''; position: absolute; top: 0; left: -100%; width: 50%; height: 100%;
+        background: linear-gradient(90deg, transparent, rgba(255,255,255,0.05), transparent);
+        transform: skewX(-25deg); pointer-events: none;
+        animation: shine 6s infinite linear;
+    }
+    
+    @keyframes shine { 
+        0% { left: -100%; } 
+        20% { left: 200%; } 
+        100% { left: 200%; } 
+    }
+
+    /* --- AVATAR & HEADER --- */
+    .avatar-container {
+        position: relative; width: 110px; height: 110px; margin: 0 auto 20px;
+    }
+    
+    .avatar { 
+        width: 100%; height: 100%; background: var(--bg); 
+        border-radius: 50%; display: flex; align-items: center; justify-content: center; 
+        font-size: 3rem; font-weight: 800; color: var(--accent); 
+        border: 2px solid var(--accent); 
+        box-shadow: 0 0 20px rgba(56, 189, 248, 0.3);
+        position: relative; z-index: 2;
+    }
+    
+    /* Rotating Ring */
+    .avatar-ring {
+        position: absolute; top: -5px; left: -5px; right: -5px; bottom: -5px;
+        border-radius: 50%; border: 2px solid transparent;
+        border-top-color: var(--accent); border-right-color: var(--success);
+        animation: spin 3s linear infinite; z-index: 1;
+    }
+    @keyframes spin { 100% { transform: rotate(360deg); } }
+
+    h1 { margin: 0; font-size: 1.8rem; color: #fff; text-shadow: 0 0 10px rgba(255,255,255,0.2); }
+    .email { color: var(--muted); font-family: 'JetBrains Mono'; font-size: 0.8rem; margin-bottom: 30px; display: block; margin-top: 5px; }
+
+    /* --- DATA GRID --- */
+    .info-grid { 
+        display: grid; grid-template-columns: 1fr 1fr; gap: 15px; 
+        text-align: left; margin-bottom: 30px; 
+    }
+    
+    .info-box { 
+        background: rgba(255,255,255,0.03); padding: 15px; 
+        border-radius: 16px; border: 1px solid var(--border); 
+        transition: 0.3s; position: relative; overflow: hidden;
+    }
+    
+    .info-box:hover { 
+        background: rgba(56, 189, 248, 0.05); border-color: var(--accent); 
+        transform: translateY(-3px); 
+    }
+    
+    .label { 
+        font-size: 0.65rem; text-transform: uppercase; color: var(--muted); 
+        letter-spacing: 1px; margin-bottom: 5px; display: block; font-weight: 700;
+    }
+    .value { font-size: 1rem; font-weight: 600; color: #fff; }
+    
+    .status-dot {
+        height: 8px; width: 8px; background-color: var(--success);
+        border-radius: 50%; display: inline-block; margin-right: 5px;
+        box-shadow: 0 0 8px var(--success);
+    }
+
+    /* --- BUTTONS --- */
+    .logout-btn { 
+        width: 100%; padding: 14px; background: rgba(255, 69, 96, 0.1); 
+        border: 1px solid var(--danger); color: var(--danger); 
+        border-radius: 12px; font-weight: 700; cursor: pointer; 
+        transition: 0.3s; font-size: 0.9rem; letter-spacing: 0.5px;
+    }
+    .logout-btn:hover { background: var(--danger); color: #fff; box-shadow: 0 0 20px rgba(255, 69, 96, 0.4); }
+    
+    .back-btn { 
+        position: absolute; top: 25px; left: 25px; 
+        color: var(--muted); text-decoration: none; font-size: 0.85rem; 
+        display: flex; align-items: center; gap: 6px; transition: 0.3s; 
+        padding: 8px 12px; border-radius: 8px;
+    }
+    .back-btn:hover { color: #fff; background: rgba(255,255,255,0.05); }
+    
+    .loader { font-size: 2rem; color: var(--accent); animation: pulse 1s infinite; }
+    @keyframes pulse { 50% { opacity: 0.5; } }
+
+  </style>
+</head>
+<body>
+
+  <canvas id="bgCanvas"></canvas>
+  
+  <div class="profile-container" id="tiltCard">
+      <div class="profile-card">
+          <a href="/dashboard" class="back-btn">← Terminal</a>
+          
+          <div class="avatar-container">
+              <div class="avatar" id="avatarDisplay"><span class="loader">●</span></div>
+              <div class="avatar-ring"></div>
+          </div>
+          
+          <h1 id="userName">Loading Profile...</h1>
+          <span class="email" id="userEmail">securing connection...</span>
+          
+          <div class="info-grid">
+              <div class="info-box">
+                  <span class="label">Subscription</span>
+                  <div class="value" style="color:var(--accent)">PRO TIER</div>
+              </div>
+              <div class="info-box">
+                  <span class="label">Account Status</span>
+                  <div class="value"><span class="status-dot"></span>Active</div>
+              </div>
+              <div class="info-box">
+                  <span class="label">Member Since</span>
+                  <div class="value" id="joinDate">--</div>
+              </div>
+              <div class="info-box">
+                  <span class="label">Secure ID</span>
+                  <div class="value" style="font-size:0.75rem; font-family:'JetBrains Mono'; opacity:0.8;" id="userId">****</div>
+              </div>
+          </div>
+          
+          <button class="logout-btn" onclick="logout()">Log Out</button>
+      </div>
+  </div>
+
+  <script>
+    /* 1. AUTHENTICATION & DATA */
+    const SUPABASE_URL = 'https://wcgpuqcchfhwiwzftuli.supabase.co';
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndjZ3B1cWNjaGZod2l3emZ0dWxpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjM5MjQyMTIsImV4cCI6MjA3OTUwMDIxMn0.rsJeUVpZrzxcQlN7FHjNeac8ASBwFmQo2h9HSf5B8g4';
+    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    async function loadProfile() {
+        const { data: { user } } = await supabase.auth.getUser();
+        
+        if (!user) {
+            window.location.href = '/login';
+            return;
+        }
+
+        // Extract Name from Metadata or Email
+        let name = "Trader";
+        if (user.user_metadata && user.user_metadata.full_name) {
+            name = user.user_metadata.full_name;
+        } else if (user.email) {
+            name = user.email.split('@')[0];
+        }
+
+        document.getElementById('userName').innerText = name;
+        document.getElementById('avatarDisplay').innerText = name.charAt(0).toUpperCase();
+        document.getElementById('userEmail').innerText = user.email;
+        
+        // Format Date
+        const date = new Date(user.created_at);
+        const options = { month: 'short', year: 'numeric' };
+        document.getElementById('joinDate').innerText = date.toLocaleDateString('en-US', options);
+        
+        // Short ID
+        document.getElementById('userId').innerText = user.id.substring(0, 12) + "...";
+    }
+
+    async function logout() {
+        await supabase.auth.signOut();
+        window.location.href = '/login';
+    }
+
+    loadProfile();
+    
+    /* 2. INTERACTIVE NETWORK BACKGROUND */
+    (function(){
+        const canvas = document.getElementById('bgCanvas');
+        const ctx = canvas.getContext('2d');
+        let w, h, particles = [];
+        
+        // Mouse Interaction
+        let mouse = { x: null, y: null, radius: 150 };
+
+        window.addEventListener('mousemove', (e) => {
+            mouse.x = e.x;
+            mouse.y = e.y;
+            
+            // 3D TILT EFFECT LOGIC
+            const card = document.getElementById('tiltCard');
+            const xAxis = (window.innerWidth / 2 - e.pageX) / 25;
+            const yAxis = (window.innerHeight / 2 - e.pageY) / 25;
+            card.style.transform = `rotateY(${xAxis}deg) rotateX(${yAxis}deg)`;
+        });
+
+        function resize(){
+            w = canvas.width = window.innerWidth;
+            h = canvas.height = window.innerHeight;
+            initParticles();
+        }
+
+        function initParticles() {
+            particles = [];
+            let count = (w * h) / 9000; // Density
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: Math.random() * w,
+                    y: Math.random() * h,
+                    vx: (Math.random() - 0.5) * 1,
+                    vy: (Math.random() - 0.5) * 1,
+                    size: Math.random() * 3
+                });
+            }
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, w, h);
+            
+            for (let i = 0; i < particles.length; i++) {
+                let p = particles[i];
+                
+                // Movement
+                p.x += p.vx;
+                p.y += p.vy;
+
+                // Bounce
+                if (p.x < 0 || p.x > w) p.vx *= -1;
+                if (p.y < 0 || p.y > h) p.vy *= -1;
+
+                // Mouse Interaction (Repulsion)
+                let dx = mouse.x - p.x;
+                let dy = mouse.y - p.y;
+                let distance = Math.sqrt(dx*dx + dy*dy);
+                
+                if (distance < mouse.radius) {
+                    if (mouse.x < p.x && p.x < w - 10) p.x += 2;
+                    if (mouse.x > p.x && p.x > 10) p.x -= 2;
+                    if (mouse.y < p.y && p.y < h - 10) p.y += 2;
+                    if (mouse.y > p.y && p.y > 10) p.y -= 2;
+                }
+
+                // Draw Particle
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fillStyle = '#38bdf8';
+                ctx.fill();
+
+                // Draw Connections
+                for (let j = i; j < particles.length; j++) {
+                    let p2 = particles[j];
+                    let d = Math.sqrt((p.x - p2.x)**2 + (p.y - p2.y)**2);
+                    
+                    if (d < 120) {
+                        ctx.beginPath();
+                        ctx.strokeStyle = `rgba(56, 189, 248, ${1 - d/120})`;
+                        ctx.lineWidth = 1;
+                        ctx.moveTo(p.x, p.y);
+                        ctx.lineTo(p2.x, p2.y);
+                        ctx.stroke();
+                    }
+                }
+            }
+            requestAnimationFrame(animate);
+        }
+
+        window.addEventListener('resize', resize);
+        resize();
+        animate();
+    })();
+  </script>
+</body>
+</html>

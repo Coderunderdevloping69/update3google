@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><title>Sign Up - AlphaFlow</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    /* ... (Use same CSS as login.html above) ... */
+    :root { --bg:#020617; --accent:#38bdf8; --text:#e2e8f0; --glass:rgba(15,23,42,0.85); --error:#ff4560; --success:#00e396; }
+    body { margin:0; font-family:'Inter',sans-serif; background:var(--bg); color:var(--text); display:flex; justify-content:center; align-items:center; height:100vh; overflow:hidden; }
+    #bgCanvas { position:absolute; top:0; left:0; width:100%; height:100%; z-index:-1; }
+    .glass-card { 
+        width:90%; max-width:420px; padding:40px; 
+        background:var(--glass); border:1px solid rgba(56, 189, 248, 0.3); 
+        border-radius:24px; backdrop-filter:blur(20px); text-align:center; 
+        box-shadow:0 0 40px rgba(56, 189, 248, 0.15);
+        animation: float 6s ease-in-out infinite; position: relative; z-index: 10;
+    }
+    @keyframes float { 0%{transform:translateY(0px);} 50%{transform:translateY(-10px);} 100%{transform:translateY(0px);} }
+    h1 { margin-bottom:5px; color:#fff; font-weight: 800; letter-spacing: -1px; font-size: 2rem; } 
+    p { color:#94a3b8; font-size:0.9rem; margin-bottom:25px; }
+    .input-group { position: relative; margin-bottom: 15px; text-align: left; }
+    input { 
+        width:100%; padding:14px; margin-top: 5px;
+        background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.1); 
+        border-radius:12px; color:#fff; outline:none; transition:0.3s; font-size: 1rem;
+    }
+    input:focus { border-color:var(--accent); box-shadow: 0 0 15px rgba(56, 189, 248, 0.2); }
+    .btn { 
+        width:100%; padding:14px; background:var(--accent); color:#000; 
+        border:none; border-radius:12px; font-weight:800; cursor:pointer; 
+        margin-top:20px; transition:0.3s; font-size: 1rem; letter-spacing: 0.5px;
+    }
+    .btn:hover { transform:scale(1.02); box-shadow:0 0 25px var(--accent); }
+    
+    /* GOOGLE BUTTON */
+    .google-btn {
+        width: 100%; padding: 12px; background: #fff; color: #333;
+        border: none; border-radius: 12px; font-weight: 700; cursor: pointer;
+        display: flex; align-items: center; justify-content: center; gap: 10px;
+        margin-bottom: 20px; transition: 0.3s; font-size: 0.95rem;
+    }
+    .google-btn:hover { background: #f1f5f9; transform: translateY(-2px); box-shadow: 0 5px 15px rgba(255,255,255,0.1); }
+    .google-icon { width: 20px; height: 20px; }
+    .divider { display: flex; align-items: center; margin: 20px 0; color: #64748b; font-size: 0.8rem; }
+    .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: rgba(255,255,255,0.1); }
+    .divider span { padding: 0 10px; }
+
+    .link { font-size:0.85rem; margin-top:25px; display:block; color:#94a3b8; text-decoration:none; } 
+    .link span { color:var(--accent); font-weight: 700; }
+    .back { position:absolute; top:30px; left:30px; color:#94a3b8; text-decoration:none; z-index: 20; font-weight: 600; transition: 0.3s; }
+    .back:hover { color: #fff; transform: translateX(-5px); }
+    .status-msg { margin-top:15px; font-size:0.85rem; display:none; padding:12px; border-radius:8px; font-weight: 600; }
+    .status-msg.error { background:rgba(255, 69, 96, 0.15); color:var(--error); border:1px solid var(--error); }
+    .status-msg.success { background:rgba(0, 227, 150, 0.15); color:var(--success); border:1px solid var(--success); }
+  </style>
+</head>
+<body>
+  <a href="/" class="back">← Back Home</a>
+  <canvas id="bgCanvas"></canvas>
+  
+  <div class="glass-card">
+      <h1 id="cardTitle">Create Account</h1> <p id="cardDesc">Join the future of trading</p>
+      
+      <!-- GOOGLE SIGNUP -->
+      <button class="google-btn" onclick="signUpWithGoogle()">
+          <svg class="google-icon" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.611,20.083H42V20H24v8h11.303c-1.649,4.657-6.08,8-11.303,8c-6.627,0-12-5.373-12-12c0-6.627,5.373-12,12-12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C12.955,4,4,12.955,4,24c0,11.045,8.955,20,20,20c11.045,0,20-8.955,20-20C44,22.659,43.862,21.35,43.611,20.083z"/><path fill="#FF3D00" d="M6.306,14.691l6.571,4.819C14.655,15.108,18.961,12,24,12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C16.318,4,9.656,8.337,6.306,14.691z"/><path fill="#4CAF50" d="M24,44c5.166,0,9.86-1.977,13.409-5.192l-6.19-5.238C29.211,35.091,26.715,36,24,36c-5.202,0-9.619-3.317-11.283-7.946l-6.522,5.025C9.505,39.556,16.227,44,24,44z"/><path fill="#1976D2" d="M43.611,20.083H42V20H24v8h11.303c-0.792,2.237-2.231,4.166-4.087,5.571c0.001-0.001,0.002-0.001,0.003-0.002l6.19,5.238C36.971,39.205,44,34,44,24C44,22.659,43.862,21.35,43.611,20.083z"/></svg>
+          Sign Up with Google
+      </button>
+
+      <div class="divider"><span>OR</span></div>
+
+      <form id="signupForm">
+          <div class="input-group"><input type="text" id="fullName" placeholder="Full Name" required></div>
+          <div class="input-group"><input type="email" id="email" placeholder="Email Address" required></div>
+          <div class="input-group"><input type="password" id="password" placeholder="Create Password" required minlength="6"></div>
+          <button type="submit" class="btn" id="signupBtn">Sign Up</button>
+      </form>
+
+      <div id="statusMessage" class="status-msg"></div>
+      
+      <a href="/login" class="link" id="loginLink">Already have an account? <span>Log In</span></a>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://wcgpuqcchfhwiwzftuli.supabase.co';
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndjZ3B1cWNjaGZod2l3emZ0dWxpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjM5MjQyMTIsImV4cCI6MjA3OTUwMDIxMn0.rsJeUVpZrzxcQlN7FHjNeac8ASBwFmQo2h9HSf5B8g4';
+    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    // GOOGLE SIGNUP
+    window.signUpWithGoogle = async function() {
+        const { data, error } = await supabase.auth.signInWithOAuth({
+            provider: 'google',
+            options: {
+                redirectTo: window.location.origin + '/pricing' // New users go to pricing
+            }
+        });
+    }
+
+    // EMAIL SIGNUP
+    const signupForm = document.getElementById('signupForm');
+    const signupBtn = document.getElementById('signupBtn');
+    const statusMsg = document.getElementById('statusMessage');
+
+    signupForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = document.getElementById('fullName').value;
+        const email = document.getElementById('email').value;
+        const password = document.getElementById('password').value;
+        signupBtn.textContent = "Creating Account..."; signupBtn.disabled = true; statusMsg.style.display = "none";
+
+        try {
+            const { data, error } = await supabase.auth.signUp({
+                email: email, password: password,
+                options: { 
+                    data: { full_name: name },
+                    emailRedirectTo: window.location.origin + '/pricing' 
+                }
+            });
+            if (error) throw error;
+            signupForm.style.display = "none";
+            document.getElementById('cardTitle').innerText = "Check Your Email";
+            document.getElementById('cardDesc').innerText = "Verification link sent.";
+            showMessage(`Link sent to ${email}. Click it to proceed to pricing.`, "success");
+            document.getElementById('loginLink').style.display = "none";
+        } catch (error) {
+            console.error(error); showMessage(error.message, "error");
+            signupBtn.textContent = "Sign Up"; signupBtn.disabled = false;
+        }
+    });
+
+    function showMessage(text, type) {
+        statusMsg.textContent = text; statusMsg.className = "status-msg " + type; statusMsg.style.display = "block";
+    }
+
+    (function(){const c=document.getElementById('bgCanvas');const x=c.getContext('2d');let w,h;function r(){w=innerWidth;h=innerHeight;c.width=w;c.height=h;}addEventListener('resize',r);r();function d(){x.clearRect(0,0,w,h);x.fillStyle='rgba(56,189,248,0.2)';for(let i=0;i<50;i++){x.beginPath();x.arc(Math.random()*w,Math.random()*h,Math.random()*2,0,Math.PI*2);x.fill();}requestAnimationFrame(d);}d();})();
+  </script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+Flask
+flask-cors
+yfinance
+pandas
+numpy
+gunicorn
+lxml
+requests
+razorpay

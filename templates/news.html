@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>AlphaFlow – Real-Time News</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+  
+  <!-- AUTH & PLAN GUARD -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    const SUPABASE_URL = 'https://wcgpuqcchfhwiwzftuli.supabase.co';
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndjZ3B1cWNjaGZod2l3emZ0dWxpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjM5MjQyMTIsImV4cCI6MjA3OTUwMDIxMn0.rsJeUVpZrzxcQlN7FHjNeac8ASBwFmQo2h9HSf5B8g4';
+    const _supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    async function checkAuthAndPlan() {
+        const { data: { session } } = await _supabase.auth.getSession();
+        
+        // 1. Check Login
+        if (!session) {
+            window.location.href = '/login'; 
+            return;
+        }
+
+        // 2. Check Payment Plan
+        const user = session.user;
+        const expiry = user.user_metadata?.sub_expiry;
+        
+        // STRICT PAYWALL: Force redirect if no active plan
+        if (!expiry || new Date(expiry) < new Date()) {
+            window.location.href = '/pricing'; 
+        }
+    }
+    checkAuthAndPlan();
+    
+    async function logout() { await _supabase.auth.signOut(); window.location.href = '/login'; }
+  </script>
+
+  <style>
+    /* --- THEME VARIABLES --- */
+    :root {
+      --bg: #020617;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --glass: rgba(15, 23, 42, 0.6);
+      --border: rgba(148, 163, 184, 0.1);
+      --bullish: #00E396;
+      --bearish: #FF4560;
+      --neutral: #facc15;
+    }
+    
+    body { margin: 0; font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); overflow-x: hidden; }
+    * { box-sizing: border-box; }
+    
+    #bgCanvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; opacity: 0.4; pointer-events: none; }
+    
+    /* --- NAV --- */
+    .nav-bar {
+        position: sticky; top: 0; padding: 1rem 2rem;
+        background: rgba(2,6,23,0.85); backdrop-filter: blur(16px);
+        border-bottom: 1px solid var(--border);
+        z-index: 100; display: flex; justify-content: space-between; align-items: center;
+    }
+    .brand { font-weight: 800; font-size: 1.1rem; color: #fff; text-decoration: none; display: flex; gap: 10px; align-items: center; }
+    .logo { width: 12px; height: 12px; background: var(--accent); border-radius: 50%; box-shadow: 0 0 15px var(--accent); }
+    .nav-links-group { display: flex; gap: 15px; align-items: center; }
+    .nav-link { color: var(--muted); text-decoration: none; font-size: 0.85rem; transition: 0.3s; cursor: pointer; border: 1px solid var(--border); padding: 6px 12px; border-radius: 6px; } 
+    .nav-link:hover { color: var(--accent); border-color: var(--accent); background: rgba(56, 189, 248, 0.1); }
+    .logout-btn { background: none; border: 1px solid #FF4560; color: #FF4560; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 0.85rem; transition: 0.3s; }
+    .logout-btn:hover { background: rgba(255, 69, 96, 0.1); }
+
+    /* --- CONTAINER --- */
+    .container { max-width: 1400px; margin: 0 auto; padding: 2rem; }
+    
+    /* --- HEADER SECTION --- */
+    .header-row {
+        display: flex; justify-content: space-between; align-items: center;
+        margin-bottom: 2rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border);
+        position: relative; z-index: 5;
+    }
+    .header-title h1 {
+        font-size: 2rem; margin: 0; font-weight: 800;
+        background: linear-gradient(to right, #fff, #94a3b8);
+        -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .header-controls { display: flex; align-items: center; gap: 15px; }
+    #last-updated { font-size: 0.8rem; color: var(--muted); font-family: 'JetBrains Mono'; }
+    
+    .refresh-btn {
+        background: var(--accent); color: #000; border: none;
+        padding: 10px 20px; border-radius: 8px; font-weight: 700; font-size: 0.85rem;
+        cursor: pointer; display: flex; align-items: center; gap: 8px;
+        transition: all 0.3s ease; box-shadow: 0 0 15px rgba(56, 189, 248, 0.3);
+    }
+    .refresh-btn:hover { transform: translateY(-2px); box-shadow: 0 0 25px rgba(56, 189, 248, 0.5); background: #fff; }
+    .spin-icon { transition: transform 0.5s ease; }
+    .refresh-btn:hover .spin-icon { transform: rotate(180deg); }
+
+    /* --- NEWS GRID --- */
+    .news-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+        gap: 30px;
+        padding-bottom: 50px;
+    }
+    
+    /* --- HOVER FOCUS EFFECT --- */
+    .news-grid:hover .news-card {
+        opacity: 0.3;
+        filter: blur(2px) grayscale(0.8);
+        transform: scale(0.98);
+    }
+    
+    .news-grid .news-card:hover {
+        opacity: 1;
+        filter: none;
+        transform: scale(1.02) translateY(-5px);
+        z-index: 20;
+        box-shadow: 0 30px 60px rgba(0,0,0,0.9);
+        border-color: var(--accent);
+        background: rgba(15, 23, 42, 0.95);
+    }
+
+    /* --- NEWS CARD --- */
+    .news-card {
+        background: linear-gradient(145deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 24px;
+        position: relative;
+        overflow: hidden;
+        transition: all 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+        backdrop-filter: blur(10px);
+        display: flex; flex-direction: column;
+        min-height: 180px;
+        max-height: 200px; 
+        cursor: default;
+        --mouse-x: 0px; --mouse-y: 0px;
+    }
+    
+    .news-card:hover { max-height: 800px; }
+    
+    .news-card::before {
+        content: ""; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+        background: radial-gradient(800px circle at var(--mouse-x) var(--mouse-y), rgba(56, 189, 248, 0.1), transparent 40%);
+        z-index: 1; opacity: 0; transition: opacity 0.3s ease; pointer-events: none;
+    }
+    .news-card:hover::before { opacity: 1; }
+
+    /* Border Glow */
+    .news-card::after {
+        content: ""; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+        border-radius: 16px; border: 2px solid transparent;
+        z-index: 2; pointer-events: none; transition: border-color 0.3s ease;
+    }
+    .news-card:hover::after { border-color: rgba(56, 189, 248, 0.5); }
+    
+    .sentiment-bar { position: absolute; top: 0; left: 0; width: 100%; height: 4px; background: var(--neutral); box-shadow: 0 0 15px var(--neutral); }
+    .sentiment-badge { position: absolute; top: 0; right: 0; padding: 6px 14px; border-bottom-left-radius: 16px; font-size: 0.65rem; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; backdrop-filter: blur(5px); color: #000; z-index: 5; }
+
+    .card-meta { display: flex; justify-content: space-between; margin-bottom: 15px; margin-top: 5px; font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; position: relative; z-index: 3; }
+    .source { font-weight: 700; color: #fff; }
+
+    .headline {
+        font-size: 1.2rem; font-weight: 700; color: #fff; margin-bottom: 10px;
+        line-height: 1.4; position: relative; z-index: 3;
+        transition: color 0.3s, margin-bottom 0.3s;
+        display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .news-card:hover .headline { margin-bottom: 20px; color: var(--accent); }
+    .headline a { text-decoration: none; color: inherit; }
+    
+    /* Hidden Content */
+    .hidden-content {
+        opacity: 0; transform: translateY(20px);
+        transition: all 0.4s ease 0.1s;
+        margin-top: auto;
+        display: flex; flex-direction: column; gap: 15px; position: relative; z-index: 3;
+    }
+    .news-card:hover .hidden-content { opacity: 1; transform: translateY(0); }
+    
+    .ai-box { background: rgba(0, 0, 0, 0.4); border-radius: 8px; padding: 12px; border-left: 2px solid var(--accent); }
+    .ai-summary-text { font-size: 0.9rem; color: #e2e8f0; line-height: 1.6; margin-bottom: 10px; font-style: italic; }
+
+    .impact-row { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 8px; }
+    .impact-label { font-size: 0.65rem; color: var(--muted); text-transform: uppercase; }
+    .impact-val { font-family: 'JetBrains Mono'; font-weight: bold; font-size: 0.85rem; color: #fff; }
+
+    .read-btn {
+        display: block; width: 100%; text-align: center;
+        text-decoration: none; font-size: 0.8rem; font-weight: 800;
+        background: var(--accent); color: #000; padding: 10px; border-radius: 8px;
+        transition: 0.3s; text-transform: uppercase; letter-spacing: 1px;
+        box-shadow: 0 0 15px rgba(56, 189, 248, 0.2);
+    }
+    .read-btn:hover { background: #fff; transform: scale(1.02); box-shadow: 0 0 25px rgba(255, 255, 255, 0.6); }
+
+    .loader-container { text-align: center; margin-top: 100px; display: none; }
+    .spinner { width: 40px; height: 40px; border: 3px solid rgba(56,189,248,0.3); border-top: 3px solid var(--accent); border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 15px; }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    .scan-text { color: var(--accent); font-family: 'JetBrains Mono'; font-size: 0.9rem; letter-spacing: 1px; animation: pulse 2s infinite; }
+    @keyframes pulse { 50% { opacity: 0.5; } }
+    
+    /* Colors */
+    .bullish-glow { background: var(--bullish); box-shadow: 0 0 20px var(--bullish); }
+    .bearish-glow { background: var(--bearish); box-shadow: 0 0 20px var(--bearish); }
+    .neutral-glow { background: var(--neutral); box-shadow: 0 0 20px var(--neutral); }
+    .bullish-text { color: var(--bullish); }
+    .bearish-text { color: var(--bearish); }
+    .neutral-text { color: var(--neutral); }
+
+    @keyframes fadeInUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body>
+
+  <canvas id="bgCanvas"></canvas>
+
+  <div class="nav-bar">
+      <a href="/" class="brand"><div class="logo"></div> AlphaFlow</a>
+      <div class="nav-links-group">
+          <a href="/dashboard" class="nav-link">Dashboard</a>
+          <a href="/ipo" class="nav-link">IPO Watch</a>
+          <button onclick="logout()" class="logout-btn">Log Out</button>
+      </div>
+  </div>
+
+  <div class="container">
+      
+      <div class="header-row">
+          <div class="header-title">
+              <h1>News Agent</h1>
+          </div>
+          <div class="header-controls">
+              <div id="last-updated">Connecting...</div>
+              <button class="refresh-btn" onclick="manualRefresh()">
+                  <span class="spin-icon">↻</span> Refresh
+              </button>
+          </div>
+      </div>
+
+      <div id="loader" class="loader-container">
+          <div class="spinner"></div>
+          <div class="scan-text">NEURAL NETWORKS SCANNING GLOBAL FEEDS...</div>
+      </div>
+
+      <div class="news-grid" id="newsFeed"></div>
+  </div>
+
+  <script>
+    /* BG */
+    (function(){ const canvas=document.getElementById('bgCanvas');const ctx=canvas.getContext('2d'); let w,h,ticks=0; function resize(){w=window.innerWidth;h=window.innerHeight;ctx.canvas.width=w;ctx.canvas.height=h;} window.addEventListener('resize',resize);resize(); function draw(){ ctx.clearRect(0,0,w,h); ctx.fillStyle='rgba(56,189,248,0.15)'; for(let x=0;x<w;x+=40) for(let y=0;y<h;y+=40) { const s=Math.sin((x*0.01)+(y*0.01)+(ticks*0.02))*1.5+1.5; if(s>0){ctx.beginPath();ctx.arc(x,y,s,0,Math.PI*2);ctx.fill();} } ticks++; requestAnimationFrame(draw); } draw(); })();
+
+    /* MOUSE TRACKING */
+    document.addEventListener('mousemove', e => {
+        document.querySelectorAll('.news-card').forEach(card => {
+            const rect = card.getBoundingClientRect();
+            card.style.setProperty('--mouse-x', `${e.clientX - rect.left}px`);
+            card.style.setProperty('--mouse-y', `${e.clientY - rect.top}px`);
+        });
+    });
+
+    /* NEWS FETCH */
+    function manualRefresh() {
+        const btn = document.querySelector('.refresh-btn .spin-icon');
+        btn.style.transition = 'none'; btn.style.transform = 'rotate(0deg)';
+        setTimeout(() => { btn.style.transition = 'transform 0.5s ease'; btn.style.transform = 'rotate(360deg)'; }, 10);
+        loadNews(true);
+    }
+
+    async function loadNews(showLoader = true) {
+        const feed = document.getElementById('newsFeed');
+        const loader = document.getElementById('loader');
+        
+        if (showLoader) {
+            feed.style.opacity = '0.5';
+            loader.style.display = 'block';
+            if(feed.children.length === 0) feed.style.display = 'none';
+        }
+
+        try {
+            const res = await fetch('/api/news_analysis'); 
+            const data = await res.json();
+            
+            feed.style.opacity = '1';
+            feed.style.display = 'grid';
+            loader.style.display = 'none';
+            
+            const now = new Date();
+            document.getElementById('last-updated').innerText = "Synced: " + now.toLocaleTimeString();
+
+            if(data.length === 0) { 
+                feed.innerHTML = "<p style='text-align:center;color:white;grid-column:1/-1;'>Retrying news server...</p>"; 
+                return; 
+            }
+            
+            feed.innerHTML = ""; 
+            
+            data.forEach((item, index) => {
+                const isBull = item.sentiment === "Bullish";
+                const isBear = item.sentiment === "Bearish";
+                
+                let glowClass = 'neutral-glow';
+                let textClass = 'neutral-text';
+                let bgColor = '#facc15';
+                
+                if (isBull) { glowClass = 'bullish-glow'; textClass = 'bullish-text'; bgColor='#00E396'; }
+                if (isBear) { glowClass = 'bearish-glow'; textClass = 'bearish-text'; bgColor='#FF4560'; }
+
+                const card = document.createElement('div');
+                card.className = 'news-card';
+                card.style.animation = `fadeInUp 0.5s ease forwards ${index * 0.05}s`;
+                card.style.opacity = '0';
+                
+                card.innerHTML = `
+                    <div class="sentiment-badge" style="background:${bgColor}">${item.sentiment}</div>
+                    <div class="sentiment-bar ${glowClass}"></div>
+                    
+                    <div class="card-meta">
+                        <span class="source">${item.source}</span>
+                        <span>${item.timestamp}</span>
+                    </div>
+                    
+                    <div class="headline">
+                        <a href="${item.link}" target="_blank">${item.headline}</a>
+                    </div>
+                    
+                    <div class="hidden-content">
+                        <div class="ai-box">
+                            <div class="ai-summary-text">"${item.summary}"</div>
+                            <div class="impact-row">
+                                <div>
+                                    <span class="impact-label">TARGET ASSET</span><br>
+                                    <span class="impact-val">${item.affected_stock}</span>
+                                </div>
+                                <div style="text-align:right;">
+                                    <span class="impact-label">AI SENTIMENT</span><br>
+                                    <span class="impact-val ${textClass}">${item.sentiment} (${item.score}%)</span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <a href="${item.link}" target="_blank" class="read-btn">READ COMPLETE ARTICLE →</a>
+                    </div>
+                `;
+                feed.appendChild(card);
+            });
+
+        } catch(e) { 
+            loader.innerHTML = "<span style='color:#FF4560'>Connection lost. Retrying...</span>"; 
+            setTimeout(() => loadNews(false), 3000);
+        }
+    }
+    
+    const style = document.createElement('style');
+    style.innerHTML = `@keyframes fadeInUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }`;
+    document.head.appendChild(style);
+    
+    loadNews();
+    setInterval(() => loadNews(false), 60000); 
+  </script>
+</body>
+</html>

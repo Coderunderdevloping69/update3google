@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>AlphaFlow – Masterclass</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  
+  <!-- ApexCharts -->
+  <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+  <!-- Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+  
+  <!-- AUTH GUARD -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    const SUPABASE_URL = 'https://wcgpuqcchfhwiwzftuli.supabase.co';
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndjZ3B1cWNjaGZod2l3emZ0dWxpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjM5MjQyMTIsImV4cCI6MjA3OTUwMDIxMn0.rsJeUVpZrzxcQlN7FHjNeac8ASBwFmQo2h9HSf5B8g4';
+    const _supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    async function checkAuth() {
+        const { data: { session } } = await _supabase.auth.getSession();
+        if (!session) {
+            window.location.href = '/login'; 
+        }
+    }
+    checkAuth();
+
+    async function logout() {
+        await _supabase.auth.signOut();
+        window.location.href = '/login';
+    }
+  </script>
+
+  <style>
+    :root { 
+      --bg: #020617; --text: #e2e8f0; --muted: #94a3b8; 
+      --accent: #38bdf8; --glass: rgba(15, 23, 42, 0.95); 
+      --border: rgba(148, 163, 184, 0.15); 
+    }
+    body { margin: 0; font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); overflow-x: hidden; }
+    * { box-sizing: border-box; }
+
+    #bgCanvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; opacity: 0.4; pointer-events: none; }
+    
+    /* NAV */
+    .nav-bar { 
+        position: fixed; top: 0; width: 100%; padding: 1rem 2rem; 
+        background: rgba(2, 6, 23, 0.9); backdrop-filter: blur(10px); 
+        border-bottom: 1px solid var(--border); z-index: 100; 
+        display: flex; justify-content: space-between; align-items: center; 
+    }
+    
+    .brand { font-weight: 800; font-size: 1.2rem; color: #fff; text-decoration: none; display: flex; gap: 10px; align-items: center; }
+    .logo { width: 12px; height: 12px; background: var(--accent); border-radius: 50%; box-shadow: 0 0 15px var(--accent); }
+    
+    .nav-links { display: flex; gap: 15px; align-items: center; }
+    .nav-link { 
+        color: var(--muted); text-decoration: none; font-size: 0.85rem; transition: 0.3s; cursor: pointer; 
+        border: 1px solid var(--border); padding: 6px 12px; border-radius: 6px; 
+    } 
+    .nav-link:hover { color: var(--accent); border-color: var(--accent); background: rgba(56, 189, 248, 0.1); }
+
+    .logout-btn {
+        background: none; border: 1px solid #FF4560; color: #FF4560;
+        padding: 6px 12px; border-radius: 6px; cursor: pointer;
+        font-size: 0.85rem; transition: 0.3s; font-family: 'Inter', sans-serif;
+    }
+    .logout-btn:hover { background: rgba(255, 69, 96, 0.1); }
+
+    /* LAYOUT */
+    .container { display: flex; max-width: 1600px; margin: 0 auto; position: relative; top: 60px; }
+    .chart-panel { width: 55%; height: calc(100vh - 60px); position: sticky; top: 60px; display: flex; flex-direction: column; justify-content: center; padding: 2rem; }
+    .chart-card { background: #0b1120; border: 1px solid var(--border); border-radius: 24px; padding: 20px; box-shadow: 0 30px 80px rgba(0,0,0,0.7); position: relative; overflow: hidden; transition: transform 0.6s cubic-bezier(0.25, 0.8, 0.25, 1); }
+    .content-panel { width: 45%; padding: 5rem 3rem 20rem 3rem; }
+    .step { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; opacity: 0.3; transition: opacity 0.6s, transform 0.6s; transform: scale(0.98); padding: 20px 0; }
+    .step.active { opacity: 1; transform: scale(1); }
+    .step-card { background: rgba(15, 23, 42, 0.8); border: 1px solid var(--border); padding: 2.5rem; border-radius: 24px; backdrop-filter: blur(12px); border-left: 4px solid transparent; transition: 0.3s; }
+    .step.active .step-card { border-left-color: var(--accent); background: rgba(15, 23, 42, 0.95); box-shadow: 0 10px 40px rgba(0,0,0,0.5); }
+    .step-number { font-size: 0.8rem; color: var(--accent); font-weight: bold; letter-spacing: 2px; margin-bottom: 10px; display: block; }
+    .step h2 { font-size: 2rem; margin-bottom: 1.5rem; color: #fff; line-height: 1.2; }
+    .step p { line-height: 1.8; color: var(--muted); font-size: 1.05rem; margin-bottom: 1.5rem; }
+    .g-text { color: var(--bullish); font-weight: 700; } .r-text { color: var(--bearish); font-weight: 700; } .highlight { color: var(--accent); font-weight: 700; }
+    @media (max-width: 1000px) { .container { flex-direction: column-reverse; } .chart-panel { width: 100%; height: 45vh; position: sticky; top: 60px; z-index: 50; padding: 10px; background: rgba(2,6,23,0.95); border-bottom: 1px solid var(--border); } .content-panel { width: 100%; padding: 20px; } .step { min-height: 60vh; } }
+  </style>
+</head>
+<body>
+  <canvas id="bgCanvas"></canvas>
+  <div class="nav-bar">
+      <a href="/" class="brand"><div class="logo"></div> AlphaFlow</a>
+      <div class="nav-links">
+          <a href="/dashboard" class="nav-link">Dashboard</a>
+          <a href="/news" class="nav-link">News</a>
+          <a href="/ipo" class="nav-link">IPO</a>
+          <button onclick="logout()" class="logout-btn">Log Out</button>
+      </div>
+  </div>
+
+  <div class="container">
+      <!-- LEFT: CHART -->
+      <div class="chart-panel">
+          <div class="chart-card" id="chartContainer">
+              <div style="display:flex; justify-content:space-between; margin-bottom:10px; padding: 0 10px; align-items:end;">
+                  <div><div style="font-family:'JetBrains Mono'; color:#fff; font-size:1.2rem;">INFY.NS</div><div style="font-size:0.8rem; color:var(--muted);">Infosys Limited</div></div>
+                  <div style="font-size:0.8rem; color:var(--accent);">Daily Interval</div>
+              </div>
+              <div id="learnChart"></div>
+          </div>
+      </div>
+
+      <!-- RIGHT: MODULES -->
+      <div class="content-panel">
+          <div class="step active" data-step="1"><div class="step-card"><span class="step-number">MODULE 1</span><h2>The Raw Data</h2><p>Welcome to the Infosys daily chart. This isn't just a line; it's a digital battlefield between buyers and sellers.</p></div></div>
+          <div class="step" data-step="2"><div class="step-card"><span class="step-number">MODULE 2</span><h2>Price Anatomy</h2><p>Green Candles mean price went <span class="g-text">UP</span>. Red means it went <span class="r-text">DOWN</span>. The wicks show the highs and lows.</p></div></div>
+          <div class="step" data-step="3"><div class="step-card"><span class="step-number">MODULE 3</span><h2>Gap Analysis</h2><p>Sudden jumps in price create Gaps. These often act as strong support zones later.</p></div></div>
+          <div class="step" data-step="4"><div class="step-card"><span class="step-number">MODULE 4</span><h2>Bull Flag</h2><p>A sharp rise (Pole) followed by consolidation (Flag). This is a continuation pattern indicating further upside.</p></div></div>
+          <div class="step" data-step="5"><div class="step-card"><span class="step-number">MODULE 5</span><h2>Bollinger Bands</h2><p>The blue bands measure volatility. Price touching the lower band often bounces back.</p></div></div>
+          <div class="step" data-step="6"><div class="step-card"><span class="step-number">MODULE 6</span><h2>Trendlines</h2><p>Drawing a line connecting the lows shows the Trend. If price stays above, we are <span class="g-text">Bullish</span>.</p></div></div>
+          <div class="step" data-step="7"><div class="step-card"><span class="step-number">MODULE 7</span><h2>The Retest</h2><p>Old resistance becomes new support. The "Retest" is the safest entry point for a trade.</p></div></div>
+          <div class="step" data-step="8"><div class="step-card"><span class="step-number">MODULE 8</span><h2>Buy Signal</h2><p>When Trend, Pattern, and Indicator align, we call it Confluence. This is a <span class="highlight">Strong Buy</span>.</p></div></div>
+      </div>
+  </div>
+
+  <script>
+    (function(){const c=document.getElementById('bgCanvas');const x=c.getContext('2d');let w,h;function r(){w=innerWidth;h=innerHeight;c.width=w;c.height=h;}addEventListener('resize',r);r();function d(){x.clearRect(0,0,w,h);x.fillStyle='rgba(56,189,248,0.15)';for(let i=0;i<w;i+=40)for(let j=0;j<h;j+=40){x.beginPath();x.arc(i,j,1.5,0,Math.PI*2);x.fill();}requestAnimationFrame(d);}d();})();
+
+    const generateData = () => {
+        let data = []; let price = 1400; let date = new Date('2024-01-01').getTime();
+        for(let i=0; i<85; i++) {
+            let move = (Math.random() * 20 - 5); 
+            if(i === 20) price += 30; 
+            if(i > 40 && i < 50) move = (Math.random() * 8 - 10); 
+            if(i === 65) price = 1560; 
+            let open = price; let close = price + move;
+            let high = Math.max(open, close) + Math.random() * 10; let low = Math.min(open, close) - Math.random() * 10;
+            data.push({ x: date, y: [open, high, low, close] }); price = close; date += 86400000;
+        }
+        return data;
+    };
+    const infyData = generateData();
+    const upperBand = infyData.map(d => ({ x: d.x, y: d.y[1] + 60 }));
+    const lowerBand = infyData.map(d => ({ x: d.x, y: d.y[2] - 40 }));
+
+    var options = {
+      series: [{ name: 'Price', type: 'candlestick', data: infyData }, { name: 'Upper BB', type: 'line', data: [] }, { name: 'Lower BB', type: 'line', data: [] }],
+      chart: { id: 'infy-chart', height: 550, background: 'transparent', toolbar: { show: false }, animations: { enabled: true, speed: 800 } },
+      theme: { mode: 'dark' }, stroke: { width: [1, 1, 1], curve: 'smooth' }, colors: ['#00E396', '#38bdf8', '#38bdf8'],
+      grid: { borderColor: 'rgba(255,255,255,0.05)' }, xaxis: { type: 'datetime', tooltip: { enabled: false }, axisBorder: {show:false} },
+      plotOptions: { candlestick: { colors: { upward: '#00E396', downward: '#FF4560' }, wick: { useFillColor: true } } }
+    };
+    var chart = new ApexCharts(document.querySelector("#learnChart"), options);
+    chart.render();
+
+    const steps = document.querySelectorAll('.step');
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                steps.forEach(s => s.classList.remove('active')); entry.target.classList.add('active');
+                updateScene(entry.target.dataset.step);
+            }
+        });
+    }, { threshold: 0.5 });
+    steps.forEach(step => observer.observe(step));
+
+    function updateScene(step) {
+        chart.updateOptions({ annotations: { xaxis: [], yaxis: [], points: [] } });
+        if(step !== '5' && step !== '6') chart.updateSeries([{name:'Price', data:infyData}, {name:'Upper BB', data:[]}, {name:'Lower BB', data:[]}]);
+
+        switch(step) {
+            case '1': chart.zoomX(infyData[0].x, infyData[84].x); break;
+            case '2': chart.zoomX(infyData[18].x, infyData[22].x); break;
+            case '3': chart.zoomX(infyData[15].x, infyData[25].x); chart.updateOptions({ annotations: { xaxis: [{ x: infyData[20].x, borderColor:'#facc15', label:{text:'GAP UP', style:{color:'#fff', background:'#facc15'}} }] } }); break;
+            case '4': chart.zoomX(infyData[35].x, infyData[60].x); chart.updateOptions({ annotations: { xaxis: [{ x: infyData[40].x, x2:infyData[50].x, borderColor:'#38bdf8', opacity:0.1, label:{text:'BULL FLAG', style:{color:'#fff', background:'#38bdf8'}} }] } }); break;
+            case '5': chart.zoomX(infyData[0].x, infyData[84].x); chart.updateSeries([{name:'Price', data:infyData}, {name:'Upper BB', data:upperBand}, {name:'Lower BB', data:lowerBand}]); break;
+            case '6': chart.updateOptions({ annotations: { xaxis: [{ x: infyData[10].x, x2:infyData[80].x, borderColor:'#38bdf8', borderWidth:3, label:{text:'UPTREND', style:{color:'#fff', background:'#38bdf8'}} }] } }); break;
+            case '7': chart.zoomX(infyData[60].x, infyData[70].x); chart.updateOptions({ annotations: { points: [{ x: infyData[65].x, y: infyData[65].y[2], marker:{size:8, fillColor:'#fff', strokeColor:'#38bdf8'}, label:{text:'RETEST', style:{color:'#fff', background:'#38bdf8'}} }] } }); break;
+            case '8': chart.zoomX(infyData[60].x, infyData[75].x); chart.updateOptions({ annotations: { points: [{ x: infyData[65].x, y: infyData[65].y[2], marker:{size:8, fillColor:'#00E396'}, label:{text:'BUY SIGNAL', style:{color:'#fff', background:'#00E396'}} }] } }); break;
+        }
+    }
+  </script>
+</body>
+</html>

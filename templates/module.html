@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>{{ data.title }} - AlphaFlow Varsity</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  
+  <!-- Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+  
+  <!-- AUTH GUARD (Supabase) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    const SUPABASE_URL = 'https://wcgpuqcchfhwiwzftuli.supabase.co';
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndjZ3B1cWNjaGZod2l3emZ0dWxpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjM5MjQyMTIsImV4cCI6MjA3OTUwMDIxMn0.rsJeUVpZrzxcQlN7FHjNeac8ASBwFmQo2h9HSf5B8g4';
+    const _supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    async function checkAuth() {
+        const { data: { session } } = await _supabase.auth.getSession();
+        if (!session) {
+            window.location.href = '/login'; 
+        }
+    }
+    checkAuth();
+
+    async function logout() {
+        await _supabase.auth.signOut();
+        window.location.href = '/login';
+    }
+  </script>
+
+  <style>
+    /* --- THEME VARIABLES --- */
+    :root { 
+      --bg: #020617; --text: #e2e8f0; --muted: #94a3b8; 
+      --accent: #38bdf8; --glass: rgba(15, 23, 42, 0.85); 
+      --border: rgba(148, 163, 184, 0.15); 
+      --bullish: #00E396;
+    }
+    
+    body { 
+        margin: 0; font-family: 'Inter', sans-serif; 
+        background: var(--bg); color: var(--text); 
+        line-height: 1.8; overflow-x: hidden; 
+    }
+    * { box-sizing: border-box; }
+
+    /* BACKGROUND ANIMATION CANVAS */
+    #bgCanvas { 
+        position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+        z-index: -1; opacity: 0.3; pointer-events: none; 
+    }
+
+    /* LAYOUT CONTAINER */
+    .container { 
+        max-width: 800px; margin: 4rem auto; padding: 0 2rem; 
+        position: relative; z-index: 1;
+    }
+    
+    /* NAVIGATION HEADER */
+    .nav-header {
+        display: flex; justify-content: space-between; align-items: center;
+        margin-bottom: 2rem;
+    }
+
+    .back-link { 
+        display: inline-flex; align-items: center; gap: 8px; 
+        color: var(--muted); text-decoration: none; font-size: 0.9rem; 
+        padding: 8px 20px; border: 1px solid var(--border); border-radius: 100px;
+        background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(5px);
+        transition: 0.3s;
+    }
+    .back-link:hover { 
+        color: var(--accent); border-color: var(--accent); 
+        background: rgba(56, 189, 248, 0.1); transform: translateX(-5px); 
+    }
+
+    .logout-btn {
+        background: none; border: 1px solid #FF4560; color: #FF4560;
+        padding: 6px 12px; border-radius: 6px; cursor: pointer;
+        font-size: 0.8rem; font-weight: 600; transition: 0.3s;
+    }
+    .logout-btn:hover { background: rgba(255, 69, 96, 0.1); }
+
+    /* MODULE CONTENT CARD */
+    .module-card {
+        background: var(--glass); 
+        border: 1px solid var(--border);
+        border-radius: 24px; 
+        padding: 4rem; 
+        box-shadow: 0 25px 50px rgba(0,0,0,0.5);
+        backdrop-filter: blur(10px); 
+        animation: fadeUp 0.6s ease-out;
+        position: relative; 
+        overflow: hidden;
+    }
+    
+    /* Top Accent Bar */
+    .module-card::before {
+        content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 4px;
+        background: linear-gradient(90deg, var(--accent), var(--bullish));
+    }
+
+    /* TYPOGRAPHY */
+    .module-title { 
+        font-size: 2.5rem; font-weight: 800; color: #fff; 
+        margin-bottom: 0.5rem; line-height: 1.2; 
+    }
+    .module-subtitle { 
+        font-size: 1.2rem; color: var(--accent); margin-bottom: 3rem; 
+        font-weight: 500; font-family: 'JetBrains Mono', monospace; 
+    }
+    
+    .content { font-size: 1.1rem; color: #cbd5e1; }
+    
+    .content h3 { 
+        font-size: 1.5rem; color: #fff; margin-top: 2.5rem; margin-bottom: 1rem; 
+        padding-bottom: 10px; border-bottom: 1px solid var(--border);
+    }
+    
+    .content p { margin-bottom: 1.5rem; }
+    
+    .content ul, .content ol { margin-bottom: 1.5rem; padding-left: 1.5rem; }
+    .content li { margin-bottom: 0.8rem; }
+    
+    .content b { color: #fff; font-weight: 700; }
+    
+    /* Highlight Box within content */
+    .content .tip-box {
+        background: rgba(56, 189, 248, 0.1); border-left: 4px solid var(--accent);
+        padding: 15px; border-radius: 8px; font-size: 0.95rem; margin: 20px 0;
+        color: #fff; font-style: italic;
+    }
+
+    @keyframes fadeUp { 
+        from { opacity: 0; transform: translateY(20px); } 
+        to { opacity: 1; transform: translateY(0); } 
+    }
+
+    @media (max-width: 768px) {
+        .module-card { padding: 2rem; }
+        .module-title { font-size: 2rem; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Live Background Canvas -->
+  <canvas id="bgCanvas"></canvas>
+  
+  <div class="container">
+      <div class="nav-header">
+          <a href="/ipo" class="back-link">← Back to IPO Central</a>
+          <button onclick="logout()" class="logout-btn">Log Out</button>
+      </div>
+      
+      <div class="module-card">
+          <h1 class="module-title">{{ data.title }}</h1>
+          <div class="module-subtitle">{{ data.subtitle }}</div>
+          
+          <div class="content">
+              {{ data.content | safe }}
+          </div>
+      </div>
+  </div>
+
+  <script>
+    /* LIVE BACKGROUND ANIMATION (Floating Network Nodes) */
+    (function(){
+        const canvas = document.getElementById('bgCanvas');
+        const ctx = canvas.getContext('2d');
+        let w, h;
+        const particles = [];
+        
+        function resize() {
+            w = canvas.width = window.innerWidth;
+            h = canvas.height = window.innerHeight;
+            initParticles();
+        }
+        
+        function initParticles() {
+            particles.length = 0;
+            const count = Math.floor(w * h / 15000); // Density based on screen size
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: Math.random() * w,
+                    y: Math.random() * h,
+                    vx: (Math.random() - 0.5) * 0.5, // Velocity X
+                    vy: (Math.random() - 0.5) * 0.5, // Velocity Y
+                    size: Math.random() * 2 + 1
+                });
+            }
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, w, h);
+            
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.5)';
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.15)';
+            
+            particles.forEach((p, i) => {
+                p.x += p.vx;
+                p.y += p.vy;
+                
+                // Bounce off edges
+                if (p.x < 0 || p.x > w) p.vx *= -1;
+                if (p.y < 0 || p.y > h) p.vy *= -1;
+                
+                // Draw dot
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Draw connections
+                for (let j = i + 1; j < particles.length; j++) {
+                    const p2 = particles[j];
+                    const dx = p.x - p2.x;
+                    const dy = p.y - p2.y;
+                    const dist = Math.sqrt(dx*dx + dy*dy);
+                    
+                    if (dist < 120) { // Connection distance
+                        ctx.lineWidth = 1 - (dist / 120);
+                        ctx.beginPath();
+                        ctx.moveTo(p.x, p.y);
+                        ctx.lineTo(p2.x, p2.y);
+                        ctx.stroke();
+                    }
+                }
+            });
+            
+            requestAnimationFrame(animate);
+        }
+        
+        window.addEventListener('resize', resize);
+        resize();
+        animate();
+    })();
+  </script>
+</body>
+</html>

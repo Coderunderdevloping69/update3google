@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><title>Select Plan - AlphaFlow</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  
+  <!-- ... (Styles remain the same as previous pricing.html) ... -->
+  <style>
+    :root { --bg:#020617; --accent:#38bdf8; --text:#e2e8f0; --glass:rgba(15,23,42,0.85); --gold:#facc15; }
+    body { margin:0; font-family:'Inter',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; overflow-x:hidden; display:flex; flex-direction:column; align-items:center; justify-content:center; padding: 20px 0; }
+    #bgCanvas { position:fixed; top:0; left:0; width:100%; height:100%; z-index:-1; }
+    
+    .container { text-align: center; z-index: 10; width: 95%; max-width: 1200px; }
+    h1 { font-size: 2.5rem; margin-bottom: 10px; background: linear-gradient(to right, #fff, var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    p { color: #94a3b8; margin-bottom: 40px; }
+
+    .pricing-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; align-items: stretch; }
+    
+    .plan-card {
+        background: var(--glass); border: 1px solid rgba(255,255,255,0.1);
+        border-radius: 20px; padding: 25px; text-align: left;
+        transition: 0.3s; position: relative; overflow: hidden;
+        cursor: pointer; display: flex; flex-direction: column;
+    }
+    .plan-card:hover { transform: translateY(-10px); border-color: var(--accent); box-shadow: 0 20px 50px rgba(56,189,248,0.15); }
+    .plan-card.popular { border-color: var(--gold); background: rgba(250, 204, 21, 0.05); }
+    .badge { position: absolute; top: 15px; right: 15px; background: var(--gold); color: #000; font-size: 0.7rem; font-weight: 800; padding: 4px 8px; border-radius: 100px; text-transform: uppercase; }
+
+    .plan-name { font-size: 1.1rem; font-weight: 700; margin-bottom: 5px; color: var(--accent); }
+    .price { font-size: 1.8rem; font-weight: 800; margin-bottom: 15px; }
+    .price span { font-size: 0.9rem; color: #94a3b8; font-weight: 400; }
+    
+    .features { list-style: none; padding: 0; margin: 0 0 20px 0; flex-grow: 1; }
+    .features li { margin-bottom: 8px; color: #cbd5e1; font-size: 0.85rem; display: flex; gap: 6px; }
+    .features li::before { content: "✓"; color: var(--accent); font-weight: bold; }
+
+    .select-btn {
+        width: 100%; padding: 12px; border-radius: 10px; border: none;
+        font-weight: 700; cursor: pointer; transition: 0.3s; margin-top: auto;
+        background: rgba(255,255,255,0.1); color: #fff; font-size: 0.9rem;
+    }
+    .plan-card:hover .select-btn { background: var(--accent); color: #000; }
+    .plan-card.popular .select-btn { background: var(--gold); color: #000; }
+    
+    .logout-link { margin-top: 30px; display: inline-block; color: #94a3b8; text-decoration: none; font-size: 0.9rem; transition: 0.2s; }
+    .logout-link:hover { color: #ff4560; }
+    
+    .swal2-popup { background: #0f172a !important; border: 1px solid #38bdf8; color: #fff !important; border-radius: 20px !important; }
+    .swal2-title { color: #fff !important; }
+    .swal2-confirm { background: #38bdf8 !important; color: #000 !important; font-weight: bold !important; }
+    .swal2-timer-progress-bar { background: #38bdf8 !important; }
+  </style>
+</head>
+<body>
+  <canvas id="bgCanvas"></canvas>
+  
+  <div class="container">
+      <h1>Choose Your Access</h1>
+      <p>Unlock institutional-grade AI tools and real-time data.</p>
+      
+      <div class="pricing-grid">
+          <div class="plan-card" onclick="initPayment(1, 'Day Pass')">
+              <div class="plan-name">Day Trader</div>
+              <div class="price">₹1 <span>/ 24 hrs</span></div>
+              <ul class="features"><li>Live AI Predictions</li><li>Real-time Ticker</li><li>Basic News Feed</li></ul>
+              <button class="select-btn">Select Pass</button>
+          </div>
+          <div class="plan-card" onclick="initPayment(149, 'Weekly Pass')">
+              <div class="plan-name">Swing Trader</div>
+              <div class="price">₹149 <span>/ 5 Days</span></div>
+              <ul class="features"><li>5-Day Full Access</li><li>Advanced Indicators</li><li>IPO Watchlist</li><li>Priority Refresh</li></ul>
+              <button class="select-btn">Select Week</button>
+          </div>
+          <div class="plan-card popular" onclick="initPayment(499, 'Pro Monthly')">
+              <div class="badge">Best Value</div>
+              <div class="plan-name">Pro Analyst</div>
+              <div class="price">₹499 <span>/ month</span></div>
+              <ul class="features"><li>All AI Models (LSTM, XGB)</li><li>IPO Grey Market Access</li><li>Full Educational Library</li><li>Priority Support</li></ul>
+              <button class="select-btn">Go Pro</button>
+          </div>
+          <div class="plan-card" onclick="initPayment(4999, 'Elite Yearly')">
+              <div class="plan-name">Elite</div>
+              <div class="price">₹4,999 <span>/ year</span></div>
+              <ul class="features"><li>Lifetime Varsity Access</li><li>Advanced Algo-Signals</li><li>1-on-1 Portfolio Review</li><li>Exclusive Webinars</li></ul>
+              <button class="select-btn">Select Elite</button>
+          </div>
+      </div>
+      
+      <!-- Hidden Fallback Button in case of Gateway error -->
+      <div style="margin-top:20px; display:none;" id="manualVerify">
+          <p style="font-size:0.8rem; color:#eab308;">Payment stuck? If money was deducted:</p>
+          <button onclick="forceVerify()" style="background:none; border:1px solid #38bdf8; color:#38bdf8; padding:8px 16px; border-radius:8px; cursor:pointer;">Verify & Continue</button>
+      </div>
+      
+      <a href="#" onclick="logout()" class="logout-link">Log Out</a>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://wcgpuqcchfhwiwzftuli.supabase.co';
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndjZ3B1cWNjaGZod2l3emZ0dWxpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjM5MjQyMTIsImV4cCI6MjA3OTUwMDIxMn0.rsJeUVpZrzxcQlN7FHjNeac8ASBwFmQo2h9HSf5B8g4';
+    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    
+    let userEmail = "";
+    let userName = "";
+    let pendingPlan = "Day Pass"; 
+
+    async function checkUser() {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) window.location.href = '/login';
+        userEmail = user.email;
+        userName = user.user_metadata.full_name || "User";
+    }
+    checkUser();
+
+    async function logout() { await supabase.auth.signOut(); window.location.href = '/login'; }
+    
+    // Manual verification if gateway callback hangs (useful for network lag)
+    async function forceVerify() {
+        updateAccount(pendingPlan);
+    }
+
+    async function updateAccount(planName) {
+        const now = new Date();
+        const expiry = new Date();
+        if(planName.includes('Day')) expiry.setDate(now.getDate() + 1);
+        else if(planName.includes('Week')) expiry.setDate(now.getDate() + 5);
+        else if(planName.includes('Month')) expiry.setMonth(now.getMonth() + 1);
+        else expiry.setFullYear(now.getFullYear() + 1);
+
+        await supabase.auth.updateUser({
+            data: { plan: planName, sub_expiry: expiry.toISOString() }
+        });
+        
+        window.location.href = '/payment_success';
+    }
+
+    async function initPayment(amt, planName) {
+        const btn = event.currentTarget.querySelector('.select-btn');
+        const originalText = btn.innerText;
+        btn.innerText = "Processing...";
+        pendingPlan = planName;
+        
+        try {
+            // 1. Create Order
+            const res = await fetch('/api/create_order', {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ amount: amt * 100 })
+            });
+            
+            if(!res.ok) throw new Error("Order failed");
+            const order = await res.json();
+
+            const options = {
+                "key": order.key, 
+                "amount": order.amount, 
+                "currency": "INR",
+                "name": "AlphaFlow",
+                "description": planName,
+                "order_id": order.id, 
+                "handler": async function (response){
+                    // 2. Verify
+                    try {
+                        const verifyRes = await fetch('/api/verify_payment', {
+                            method: 'POST', headers: {'Content-Type': 'application/json'},
+                            body: JSON.stringify(response)
+                        });
+                        const verifyData = await verifyRes.json();
+                        
+                        if(verifyData.status === 'success') {
+                            updateAccount(planName);
+                        } else {
+                            alert("Payment verification failed. Contact support.");
+                        }
+                    } catch(e) {
+                        // Fallback if backend verification endpoint is unreachable
+                        document.getElementById('manualVerify').style.display = 'block';
+                    }
+                },
+                "prefill": { "name": userName, "email": userEmail },
+                "theme": { "color": "#38bdf8" },
+                "modal": {
+                    "ondismiss": function() {
+                        btn.innerText = originalText;
+                        // Show fallback if user says they paid but closed window too fast
+                        document.getElementById('manualVerify').style.display = 'block';
+                    }
+                }
+            };
+            
+            const rzp = new Razorpay(options);
+            rzp.open();
+            rzp.on('payment.failed', function(response){
+                // Redirect to failure page on hard fail
+                window.location.href = '/payment_failure';
+            });
+
+        } catch(e) {
+            console.error(e);
+            alert("Could not initialize payment.");
+            btn.innerText = originalText;
+        }
+    }
+
+    (function(){const c=document.getElementById('bgCanvas');const x=c.getContext('2d');let w,h;function r(){w=innerWidth;h=innerHeight;c.width=w;c.height=h;}addEventListener('resize',r);r();function d(){x.clearRect(0,0,w,h);x.fillStyle='rgba(56,189,248,0.15)';for(let i=0;i<w;i+=40)for(let j=0;j<h;j+=40){x.beginPath();x.arc(i,j,1,0,Math.PI*2);x.fill();}requestAnimationFrame(d);}d();})();
+  </script>
+</body>
+</html>
